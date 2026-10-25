@@ -1,9 +1,15 @@
+from pathlib import Path
+
 import lxml.etree as et
 import pandas as pd
 
 from RepositoryCreator import RepositoryCreator
 from gameObjects.campaign import Campaign
 from gameObjects.planet import CORE_ART_MODEL_NAME, Planet
+
+
+FIXTURE_DIR = Path(__file__).parent / "fixtures" / "starting_forces"
+SPREADSHEET_URL = "spreadsheet/edit?usp=sharing"
 
 
 def test_add_trade_routes_skips_malformed_entries() -> None:
@@ -137,26 +143,126 @@ def test_missing_dummy_planet_file_logs_warning(tmp_path, caplog) -> None:
     assert "Planets_Dummy.xml not found" in caplog.text
 
 
-def test_get_starting_forces_library_returns_none_when_file_missing() -> None:
+def _use_sheet_fixture(monkeypatch, name: str) -> list[str]:
+    read_csv = pd.read_csv
+    requested_urls = []
+
+    def read_sheet(url, **kwargs):
+        requested_urls.append(url)
+        return read_csv(FIXTURE_DIR / name, **kwargs)
+
+    monkeypatch.setattr("RepositoryCreator.pd.read_csv", read_sheet)
+    return requested_urls
+
+
+def test_get_starting_forces_library_returns_none_without_main_mod() -> None:
     creator = RepositoryCreator()
 
-    result = creator.getStartingForcesLibrary("this-file-does-not-exist.csv")
+    result = creator.getStartingForcesLibrary(
+        ["C:/Mods/Base/Data"], SPREADSHEET_URL
+    )
 
     assert result is None
 
 
-def test_get_starting_forces_library_returns_none_when_file_malformed(tmp_path) -> None:
+def test_get_starting_forces_library_returns_none_when_download_fails(
+    monkeypatch,
+) -> None:
     creator = RepositoryCreator()
-    malformed_csv = tmp_path / "malformed.csv"
-    # Missing required columns such as Era/Owner/ObjectType/Amount/ReuseEra.
-    pd.DataFrame([{"Planet": "Alderaan"}]).to_csv(malformed_csv, index=False)
+    monkeypatch.setattr(
+        "RepositoryCreator.pd.read_csv",
+        lambda *args, **kwargs: (_ for _ in ()).throw(OSError("offline")),
+    )
 
-    result = creator.getStartingForcesLibrary(str(malformed_csv))
+    result = creator.getStartingForcesLibrary(["C:/Mods/TR/Data"], SPREADSHEET_URL)
 
     assert result is None
 
 
-def test_construct_repository_keeps_campaigns_when_starting_forces_library_missing(
+def test_get_starting_forces_library_returns_none_when_sheet_malformed(
+    monkeypatch,
+) -> None:
+    creator = RepositoryCreator()
+    _use_sheet_fixture(monkeypatch, "malformed.csv")
+
+    result = creator.getStartingForcesLibrary(["C:/Mods/TR/Data"], SPREADSHEET_URL)
+
+    assert result is None
+
+
+def test_icw_starting_forces_maps_owners_and_keeps_first_duplicate(
+    monkeypatch, caplog
+) -> None:
+    creator = RepositoryCreator()
+    requested_urls = _use_sheet_fixture(monkeypatch, "ICW_Eras.csv")
+
+    with caplog.at_level("WARNING"):
+        result = creator.getStartingForcesLibrary(
+            ["C:/Mods/Base/Data", "C:/Mods/TR/Data", "C:/Mods/Addon/Data"],
+            SPREADSHEET_URL,
+        )
+
+    assert requested_urls[0] == (
+        "spreadsheet/gviz/tq?tqx=out:csv&sheet=ICW_Eras"
+    )
+    assert list(result[result.Planet == "Coruscant"].Owner) == [
+        "Empire",
+        "Empire",
+        "Rebel",
+        "Rebel",
+        "Rebel",
+        "Rebel",
+        "Rebel",
+    ]
+    assert set(result[result.Planet == "Smarck"].Owner) == {"Hutt_Cartels"}
+    assert "Duplicate planet 'Smarck'" in caplog.text
+    assert "keeping the earlier row" in caplog.text
+
+
+def test_fotr_starting_forces_uses_zero_based_eras(monkeypatch) -> None:
+    creator = RepositoryCreator()
+    requested_urls = _use_sheet_fixture(monkeypatch, "FOTR_Eras.csv")
+
+    result = creator.getStartingForcesLibrary(
+        ["C:/Mods/FotR/Data"], SPREADSHEET_URL
+    )
+
+    assert "sheet=FOTR_Eras" in requested_urls[0]
+    kirima = result[result.Planet == "Kirima"]
+    assert list(kirima.Era) == [0, 1, 2, 3, 4, 5]
+    assert list(kirima.Owner) == [
+        "Sector_Forces",
+        "Commerce_Guild",
+        "Rebel",
+        "Empire",
+        "Empire",
+        "Empire",
+    ]
+
+
+def test_rr_starting_forces_warns_and_skips_unknown_owner(
+    monkeypatch, caplog
+) -> None:
+    creator = RepositoryCreator()
+    _use_sheet_fixture(monkeypatch, "RR_Eras.csv")
+
+    with caplog.at_level("WARNING"):
+        result = creator.getStartingForcesLibrary(
+            ["C:/Mods/Rev/Data"], SPREADSHEET_URL
+        )
+
+    first_owner_by_planet = result.groupby("Planet").Owner.first().to_dict()
+    assert first_owner_by_planet == {
+        "Bosthirda": "Rebel",
+        "Cadinth": "Tion_Hegemony",
+        "Gargon": "Underworld",
+        "Halpat": "Empire",
+        "Kharmorts_Miasma": "Rakata_Empire",
+    }
+    assert "Unknown faction shorthand(s) in RR_Eras skipped: Mystery" in caplog.text
+
+
+def test_construct_repository_keeps_campaigns_without_recognized_main_mod(
     monkeypatch,
 ) -> None:
     creator = RepositoryCreator()
@@ -179,7 +285,7 @@ def test_construct_repository_keeps_campaigns_when_starting_forces_library_missi
     )
     monkeypatch.setattr(creator, "addCampaignsFromXML", fake_add_campaigns)
 
-    repository = creator.constructRepository(["C:/fake/Data"], "missing.csv")
+    repository = creator.constructRepository(["C:/fake/Data"], SPREADSHEET_URL)
 
     assert campaign in repository.campaigns
     assert repository.startingForcesLibrary is None

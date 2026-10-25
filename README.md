@@ -42,9 +42,15 @@ Edit `config.xml` before starting the editor. The main settings are:
 	submod folder name relative to `ModPath`, or an absolute submod path. The
 	editor loads each entry's `Data` subdirectory.
 - `MaximumFleetMovementDistance`: distance used for automatic map connections.
-- `StartingForcesLibraryURL`: path to the starting-forces CSV library.
+- `StartingForcesLibraryURL`: standard Google Sheets sharing URL for the
+	starting-forces spreadsheet.
 
 The Options dialog can update these values while the editor is running.
+
+Default planet ownership is loaded live from the `ICW_Eras`, `FOTR_Eras`, or
+`RR_Eras` tab of the EAWX planet spreadsheet, according to the active `TR`,
+`FotR`, or `Rev` data folder. Each owned planet receives a `Generate_Force`
+entry for its era. Capital entries are not currently supplied by the sheet.
 
 ## Running
 
@@ -70,7 +76,7 @@ Loading Log**.
 ### File menu
 
 - **Save**: save the selected campaign to a chosen XML file.
-- **Import Default Forces**: import the configured starting-forces library into
+- **Import Default Forces**: import the spreadsheet starting-forces library into
 	the selected campaign without saving.
 - **Import Default Forces and Save**: import forces, then save the selected
 	campaign to a chosen XML file.
@@ -94,8 +100,8 @@ Loading Log**.
 
 - **Auto connection settings**: set the automatic planet-connection distance
 	and hide or show those connections.
-- **Configuration options**: edit the mod path, submods, starting-forces CSV,
-	automatic connection distance, and map appearance.
+- **Configuration options**: edit the mod path, submods, starting-forces Google
+	Sheet URL, automatic connection distance, and map appearance.
 - **Show Loading Log**: reopen the loading and Python log dialog after startup.
 
 ### Layout tab
@@ -112,7 +118,7 @@ Loading Log**.
 
 - Select a planet from the combo box to inspect its starting forces and stats.
 - **Import Default Forces** replaces the selected campaign's starting forces
-	with the configured library.
+	with the live spreadsheet library.
 
 ### Factions tab
 

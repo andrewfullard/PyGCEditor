@@ -121,6 +121,7 @@ class MainWindowPresenter:
     ) -> None:
         """Persist config updates and refresh repository data folders if needed."""
         oldDataFolders = list(self.__config.dataFolders)
+        oldStartingForcesLibraryURL = self.__config.startingForcesLibraryURL
 
         self.__config.save(
             modPath,
@@ -131,7 +132,11 @@ class MainWindowPresenter:
         )
         self.__plot.setDarkMode(darkMap)
 
-        if self.__config.dataFolders != oldDataFolders:
+        if (
+            self.__config.dataFolders != oldDataFolders
+            or self.__config.startingForcesLibraryURL
+            != oldStartingForcesLibraryURL
+        ):
             self.__repository.emptyRepository()
             self.__repository = self.__repositoryCreator.constructRepository(
                 self.__config.dataFolders,

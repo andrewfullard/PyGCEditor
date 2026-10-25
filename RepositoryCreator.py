@@ -17,6 +17,75 @@ from xmlTools.xmlstructure import XMLStructure
 logger = logging.getLogger(__name__)
 
 
+STARTING_FORCES_SHEETS = {
+    "TR": ("ICW_Eras", 1, 11),
+    "FotR": ("FOTR_Eras", 0, 6),
+    "Rev": ("RR_Eras", 0, 6),
+}
+
+COMMON_FACTION_NAMES = {
+    "Neutral": "Neutral",
+    "Local Forces": "Independent_Forces",
+    "Hutts": "Hutt_Cartels",
+    "Hapes": "Hapes_Consortium",
+    "Chiss": "Chiss",
+    "Ssi-Ruuk": "SsiRuuvi_Imperium",
+    "Vong": "Underworld",
+    "Killiks": "Killik_Hives",
+    "Mandalorians": "Mandalorians",
+    "CSA": "Corporate_Sector",
+}
+
+FACTION_NAMES_BY_MOD = {
+    "TR": {
+        **COMMON_FACTION_NAMES,
+        "IR": "Empire",
+        "NR": "Rebel",
+        "PA": "Pentastar",
+        "EOTH": "EmpireoftheHand",
+        "WZ": "Zsinj_Empire",
+        "EA": "Eriadu_Authority",
+        "GM": "Greater_Maldrood",
+        "Warlord": "Warlords",
+        "Corellian": "Corellia",
+        "Yevetha": "Yevetha",
+    },
+    "FotR": {
+        **COMMON_FACTION_NAMES,
+        "REP": "Empire",
+        "CIS": "Rebel",
+        "REP_SF": "Sector_Forces",
+        "CIS_TF": "Trade_Federation",
+        "CIS_TU": "Techno_Union",
+        "CIS_BC": "Banking_Clan",
+        "CIS_CG": "Commerce_Guild",
+        "CIS_CA": "Corporate_Alliance",
+    },
+    "Rev": {
+        **COMMON_FACTION_NAMES,
+        "Republic": "Empire",
+        "Sith": "Rebel",
+        "Sector Forces": "Sector_Forces",
+        "Sith Warlords": "Sith_Warlords",
+        "Mandalorians": "Underworld",
+        "Hutt Cartels": "Hutt_Cartels",
+        "Mon Cal Kingdom": "Mon_Cal_Kingdom",
+        "Rakatan": "Rakata_Empire",
+        "Eternal Empire": "Eternal_Empire",
+        "Tion": "Tion_Hegemony",
+        "Killik": "Killik_Hives",
+        "Krath": "Krath",
+        "Alsakani": "Alsakan_Republic",
+        "Hapan": "Hapes_Consortium",
+        "Droids": "Droid_Revolt",
+        "Argazda": "Argazdan_Redoubt",
+        "Paecia": "Paecian_Empire",
+    },
+}
+
+SKIPPED_SHEET_OWNERS = {"", "Neutral", "Unused", "Locked"}
+
+
 class RepositoryCreator:
     """Creates a Repository of GameObjects from input XMLs"""
 
@@ -406,89 +475,108 @@ class RepositoryCreator:
             logger.warning("Malformed starting forces entry %s", entry)
             return ["Empty", 0, "Neutral", "Empty", 1]
 
-    def getStartingForcesLibrary(self, libraryURL: str):
-        if not libraryURL or not os.path.isfile(libraryURL):
-            logger.warning("Starting forces library not found; continuing without it")
+    def getStartingForcesLibrary(self, dataFolders, startingForcesLibraryURL: str):
+        if isinstance(dataFolders, (str, os.PathLike)):
+            dataFolders = [os.fspath(dataFolders)]
+
+        modName = next(
+            (
+                candidate
+                for folder in reversed(dataFolders)
+                if (
+                    candidate := os.path.basename(
+                        os.path.dirname(os.fspath(folder).rstrip("/\\"))
+                    )
+                ) in STARTING_FORCES_SHEETS
+            ),
+            None,
+        )
+        if modName is None:
+            logger.warning(
+                "No TR, FotR, or Rev data folder found; continuing without "
+                "a starting forces library"
+            )
             return None
 
+        startingForcesLibraryURL = startingForcesLibraryURL.strip()
+        if not startingForcesLibraryURL:
+            logger.warning("Starting forces spreadsheet URL is not configured")
+            return None
+
+        sheetName, firstEra, eraCount = STARTING_FORCES_SHEETS[modName]
+        spreadsheetURL = startingForcesLibraryURL.split("/edit", 1)[0].rstrip("/")
+        sheetURL = f"{spreadsheetURL}/gviz/tq?tqx=out:csv&sheet={sheetName}"
+        logger.info("Loading starting forces from %s", sheetName)
         try:
-            startingForcesLibrary = pd.read_csv(libraryURL)
+            sheet = pd.read_csv(sheetURL, dtype=str, keep_default_na=False)
         except (
-            FileNotFoundError,
             OSError,
             pd.errors.EmptyDataError,
             pd.errors.ParserError,
             UnicodeDecodeError,
         ) as err:
-            logger.error("Failed to load starting forces library '%s': %s", libraryURL, err)
+            logger.error("Failed to load starting forces sheet '%s': %s", sheetName, err)
             return None
 
-        required_columns = {
-            "Planet",
-            "Era",
-            "Owner",
-            "ObjectType",
-            "Amount",
-            "ReuseEra",
-        }
-        missing_columns = required_columns.difference(startingForcesLibrary.columns)
-        if missing_columns:
+        if sheet.empty or sheet.columns[0] != "Planet" or len(sheet.columns) < eraCount + 1:
             logger.error(
-                "Starting forces library is malformed; missing columns: %s",
-                ", ".join(sorted(missing_columns)),
+                "Starting forces sheet '%s' is malformed; expected Planet followed "
+                "by %d era columns",
+                sheetName,
+                eraCount,
             )
             return None
 
-        current_planet = None
-        current_era = 0
+        factionNames = FACTION_NAMES_BY_MOD[modName]
+        seenPlanets = set()
+        unknownOwners = set()
+        records = []
 
-        try:
-            # Group once so each reuse lookup is O(1) instead of re-scanning
-            # (and re-copying) the whole, ever-growing DataFrame per row.
-            grouped_by_era_planet = startingForcesLibrary.groupby(
-                ["Era", "Planet"]
-            )
-            additions = []
+        for row in self.__progress(
+            sheet.itertuples(index=False, name=None),
+            "Loading starting forces",
+            total=len(sheet),
+        ):
+            planet = str(row[0]).strip()
+            if not planet:
+                continue
 
-            for row in self.__progress(
-                startingForcesLibrary.itertuples(index=False),
-                "Loading starting forces",
-                total=len(startingForcesLibrary),
-            ):
-                if row.Planet != current_planet:
-                    current_planet = row.Planet
-
-                if row.Era != current_era:
-                    current_era = row.Era
-                    if not pd.isna(row.ReuseEra):
-                        era_to_reuse = row.ReuseEra
-                        try:
-                            data_to_add = grouped_by_era_planet.get_group(
-                                (era_to_reuse, current_planet)
-                            ).copy()
-                        except KeyError:
-                            continue
-                        data_to_add = data_to_add.assign(Era=current_era)
-                        additions.append(data_to_add)
-                        continue
-
-            if additions:
-                startingForcesLibrary = pd.concat(
-                    [startingForcesLibrary] + additions, ignore_index=True
+            planetKey = planet.casefold()
+            if planetKey in seenPlanets:
+                logger.warning(
+                    "Duplicate planet '%s' in %s; keeping the earlier row",
+                    planet,
+                    sheetName,
                 )
+                continue
+            seenPlanets.add(planetKey)
 
-            startingForcesLibrary.reset_index(drop=True, inplace=True)
+            for era, ownerValue in enumerate(
+                row[1 : eraCount + 1], start=firstEra
+            ):
+                owner = str(ownerValue).strip()
+                if owner in SKIPPED_SHEET_OWNERS:
+                    continue
 
-            startingForcesLibrary.drop(["ReuseEra"], inplace=True, axis=1)
-            startingForcesLibrary.dropna(inplace=True)
+                factionName = factionNames.get(owner)
+                if factionName is None:
+                    unknownOwners.add(owner)
+                    continue
 
-            startingForcesLibrary.sort_values(by=["Planet"], inplace=True)
-        except (KeyError, TypeError, ValueError) as err:
-            logger.error(
-                "Starting forces library is malformed; continuing without it: %s", err
+                records.append([planet, era, factionName, "Generate_Force", 1])
+
+        if unknownOwners:
+            logger.warning(
+                "Unknown faction shorthand(s) in %s skipped: %s",
+                sheetName,
+                ", ".join(sorted(unknownOwners)),
             )
-            return None
 
+        startingForcesLibrary = pd.DataFrame(
+            records, columns=["Planet", "Era", "Owner", "ObjectType", "Amount"]
+        )
+        startingForcesLibrary.sort_values(by=["Planet", "Era"], inplace=True)
+        startingForcesLibrary.reset_index(drop=True, inplace=True)
         return startingForcesLibrary
 
     def constructRepository(
@@ -502,8 +590,6 @@ class RepositoryCreator:
             dataFolders = [dataFolders]
 
         self.__folder = dataFolders[0]
-        self.__startingForcesLibraryURL = startingForcesLibraryURL
-
         XMLStructure.dataFolder = dataFolders[0]
         XMLStructure.dataFolders = dataFolders
         # Derive submod names from folders beyond the base: ModPath/SubmodName/Data
@@ -560,7 +646,7 @@ class RepositoryCreator:
         self.runPlanetVariantOfCheck()
         logger.info("Loading starting forces")
         self.repository.startingForcesLibrary = self.getStartingForcesLibrary(
-            self.__startingForcesLibraryURL
+            dataFolders, startingForcesLibraryURL
         )
 
         return self.repository

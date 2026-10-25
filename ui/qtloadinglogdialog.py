@@ -39,11 +39,15 @@ class QtLoadingLogDialog(QDialog):
         self.show()
         self.repaint()
 
-    def setLoadingPaths(self, modPath: str, submods: list[str], startingForcesLibrary: str) -> None:
+    def setLoadingPaths(
+        self, modPath: str, submods: list[str], startingForcesLibraryURL: str
+    ) -> None:
         self.__modPathLabel.setText(f"Mod path: {modPath}")
         submodText = ", ".join(submods) if submods else "None"
         self.__submodsLabel.setText(f"Submods: {submodText}")
-        self.__startingforcesLabel.setText(f"Starting Forces Library: {startingForcesLibrary}")
+        self.__startingforcesLabel.setText(
+            f"Starting Forces Spreadsheet: {startingForcesLibraryURL}"
+        )
 
     def getModPathLabel(self) -> str:
         return self.__modPathLabel.text()

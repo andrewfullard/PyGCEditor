@@ -31,7 +31,9 @@ def main(argv=None, start_event_loop: bool = True) -> int:
     logging.getLogger().addHandler(QtLogHandler(loadingDialog))
 
     config: Config = Config()
-    loadingDialog.setLoadingPaths(config.modPath, config.submods, config.startingForcesLibraryURL)
+    loadingDialog.setLoadingPaths(
+        config.modPath, config.submods, config.startingForcesLibraryURL
+    )
     args = argv if argv is not None else sys.argv
 
     if len(args) > 1:

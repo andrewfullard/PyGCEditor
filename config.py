@@ -65,9 +65,12 @@ class Config:
         self.autoPlanetConnectionDistance = int(
             self.__configRoot.find("MaximumFleetMovementDistance").text
         )
-        self.startingForcesLibraryURL = self.__configRoot.find(
-            "StartingForcesLibraryURL"
-        ).text
+        starting_forces_el = self.__configRoot.find("StartingForcesLibraryURL")
+        self.startingForcesLibraryURL = (
+            starting_forces_el.text.strip()
+            if starting_forces_el is not None and starting_forces_el.text
+            else ""
+        )
         dark_map_el = self.__configRoot.find("DarkMap")
         self.darkMap = (
             dark_map_el is not None

@@ -127,14 +127,16 @@ def test_loading_log_dialog_displays_mod_path_and_submods(monkeypatch):
         app = QApplication([])
 
     dialog = QtLoadingLogDialog()
-    dialog.setLoadingPaths("C:/Mods/Base", ["CoreSaga", "C:/Mods/TR"], "C:/starting_forces.csv")
+    dialog.setLoadingPaths(
+        "C:/Mods/Base", ["CoreSaga", "C:/Mods/TR"], "https://example.test/sheet"
+    )
 
     assert dialog.getModPathLabel() == "Mod path: C:/Mods/Base"
     assert dialog.getSubmodsLabel() == (
         "Submods: CoreSaga, C:/Mods/TR"
     )
 
-    dialog.setLoadingPaths("C:/Mods/Base", [], "C:/starting_forces.csv")
+    dialog.setLoadingPaths("C:/Mods/Base", [], "https://example.test/sheet")
     assert dialog.getSubmodsLabel() == "Submods: None"
     dialog.close()
 
@@ -255,7 +257,6 @@ def test_config_resolves_absolute_submod_paths(tmp_path, monkeypatch):
     <ModPath>{tmp_path}</ModPath>
     <Submod>{absolute_submod}</Submod>
     <MaximumFleetMovementDistance>0</MaximumFleetMovementDistance>
-    <StartingForcesLibraryURL></StartingForcesLibraryURL>
 </Config>""",
         encoding="utf-8",
     )
@@ -276,7 +277,7 @@ def test_config_save_preserves_readable_xml_format(tmp_path, monkeypatch):
     <!-- Submods -->
     <Submod>Old</Submod>
     <MaximumFleetMovementDistance>0</MaximumFleetMovementDistance>
-    <StartingForcesLibraryURL>forces.csv</StartingForcesLibraryURL>
+    <StartingForcesLibraryURL>legacy-forces.csv</StartingForcesLibraryURL>
 </Config>
 """,
         encoding="utf-8",
@@ -284,7 +285,7 @@ def test_config_save_preserves_readable_xml_format(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     config = Config()
-    config.save("C:\\Mods\\Base", ["First", "Second"], 5, "forces.csv")
+    config.save("C:\\Mods\\Base", ["First", "Second"], 5, "forces-sheet-url")
 
     assert (tmp_path / "config.xml").read_text(encoding="utf-8") == (
         """<?xml version='1.0' encoding='UTF-8'?>
@@ -294,14 +295,15 @@ def test_config_save_preserves_readable_xml_format(tmp_path, monkeypatch):
     <Submod>First</Submod>
     <Submod>Second</Submod>
     <MaximumFleetMovementDistance>5</MaximumFleetMovementDistance>
-    <StartingForcesLibraryURL>forces.csv</StartingForcesLibraryURL>
+    <StartingForcesLibraryURL>forces-sheet-url</StartingForcesLibraryURL>
     <DarkMap>False</DarkMap>
 </Config>
 """
     )
 
     assert config.darkMap is False
-    config.save("C:\\Mods\\Base", ["First", "Second"], 5, "forces.csv", True)
+    assert config.startingForcesLibraryURL == "forces-sheet-url"
+    config.save("C:\\Mods\\Base", ["First", "Second"], 5, "forces-sheet-url", True)
     assert config.darkMap is True
 
 
