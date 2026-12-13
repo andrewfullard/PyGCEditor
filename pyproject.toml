@@ -20,7 +20,7 @@ dependencies = [
     "numpy==2.2.6",
     "packaging==26.1",
     "pandas==2.3.3",
-    "pillow==12.2.0",
+    "pillow==12.3.0",
     "pluggy==1.6.0",
     "pygments==2.20.0",
     "pyparsing==3.3.2",
