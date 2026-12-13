@@ -15,7 +15,7 @@ dependencies = [
     "fonttools==4.62.1",
     "iniconfig==2.3.0",
     "kiwisolver==1.5.0",
-    "lxml==6.0.4",
+    "lxml==6.1.0",
     "matplotlib==3.10.8",
     "numpy==2.2.6",
     "packaging==26.1",
