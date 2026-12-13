@@ -10,6 +10,9 @@ from gameObjects.planet import Planet
 from util import getObject
 
 
+GENERATE_FORCE_TYPE = "Generate_Force"
+
+
 class DisplayHelpers:
     """Helper functions for  retrieving information for display"""
 
@@ -39,12 +42,13 @@ class DisplayHelpers:
         except (AttributeError, KeyError):
             return self.__getNeutralFaction()
 
-        if planet_info.empty or not self.repository.groundForceTypes:
+        if planet_info.empty:
             return self.__getNeutralFaction()
 
-        ground_info = planet_info.loc[
-            planet_info.ObjectType.isin(self.repository.groundForceTypes)
-        ]
+        # Generate_Force rows come from the starting forces spreadsheet and
+        # carry planet ownership directly.
+        ownerTypes = set(self.repository.groundForceTypes) | {GENERATE_FORCE_TYPE}
+        ground_info = planet_info.loc[planet_info.ObjectType.isin(ownerTypes)]
         if ground_info.empty:
             return self.__getNeutralFaction()
 

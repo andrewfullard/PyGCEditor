@@ -41,6 +41,23 @@ def test_calculate_faction_income_empty_returns_empty_dict() -> None:
     assert totals == {}
 
 
+def test_get_planet_owner_uses_generate_force_from_spreadsheet() -> None:
+    repository = GameObjectRepository()
+    empire = Faction("Empire")
+    repository.addFaction(empire)
+    repository.addFaction(Faction("Neutral"))
+
+    campaign = Campaign("GC")
+    campaign.eraStart = "1"
+    campaign.startingForces = pd.DataFrame(
+        [["Kessel", 1, empire.name, "Generate_Force", 1]],
+        columns=["Planet", "Era", "Owner", "ObjectType", "Amount"],
+    )
+    helper = DisplayHelpers(repository, [campaign])
+
+    assert helper.getPlanetOwners(0, {Planet("Kessel")}) == [empire]
+
+
 def test_get_planet_owner_uses_ground_force_for_mixed_forces() -> None:
     repository = GameObjectRepository()
     empire = Faction("Empire")
@@ -52,6 +69,7 @@ def test_get_planet_owner_uses_ground_force_for_mixed_forces() -> None:
     repository.addGroundForceType("GroundCompany")
 
     campaign = Campaign("GC")
+    campaign.eraStart = "1"
     campaign.startingForces = pd.DataFrame(
         [
             ["Nar Shaddaa", 1, trade_federation.name, "SpaceUnit", 1],
@@ -64,3 +82,24 @@ def test_get_planet_owner_uses_ground_force_for_mixed_forces() -> None:
     owner = helper.getPlanetOwners(0, {Planet("Nar Shaddaa")})
 
     assert owner == [empire]
+
+
+def test_get_planet_owner_matches_campaign_era_start() -> None:
+    repository = GameObjectRepository()
+    empire = Faction("Empire")
+    rebel = Faction("Rebel")
+    for faction in (empire, rebel, Faction("Neutral")):
+        repository.addFaction(faction)
+
+    campaign = Campaign("GC")
+    campaign.eraStart = "0"
+    campaign.startingForces = pd.DataFrame(
+        [
+            ["Kessel", 0, empire.name, "Generate_Force", 1],
+            ["Kessel", 1, rebel.name, "Generate_Force", 1],
+        ],
+        columns=["Planet", "Era", "Owner", "ObjectType", "Amount"],
+    )
+    helper = DisplayHelpers(repository, [campaign])
+
+    assert helper.getPlanetOwners(0, {Planet("Kessel")}) == [empire]

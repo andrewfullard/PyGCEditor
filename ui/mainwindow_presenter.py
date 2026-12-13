@@ -84,6 +84,7 @@ class MainWindowPresenter:
         )
         self.__refreshForcesDisplay()
         self.__syncPlanetDependentDisplays(False)
+        self.__updateGalacticPlot()
 
     def importStartingForcesAll(self) -> None:
         """Imports all starting forces from spreadsheets into ALL GCs"""
@@ -107,6 +108,7 @@ class MainWindowPresenter:
         self.__repository = self.__repositoryCreator.constructRepository(
             dataFolders, self.__config.startingForcesLibraryURL
         )
+        self.__resetRepositoryState()
         if self.__dialogFactory is not None:
             self.__dialogFactory.setRepository(self.__repository)
         self.__updateWidgets()
@@ -142,6 +144,7 @@ class MainWindowPresenter:
                 self.__config.dataFolders,
                 self.__config.startingForcesLibraryURL,
             )
+            self.__resetRepositoryState()
             if self.__dialogFactory is not None:
                 self.__dialogFactory.setRepository(self.__repository)
             self.__updateWidgets()
@@ -462,6 +465,14 @@ class MainWindowPresenter:
         self.__selectedCampaignIndex = snapshot["selected_campaign_index"]
         self.__updateWidgets()
 
+    def __resetRepositoryState(self) -> None:
+        """Drop state tied to the previous repository after a reload."""
+        self.__selectedCampaignIndex = 0
+        self.__newTradeRoutes = []
+        self.__updatedPlanetCoords = {}
+        self.__undoHistory.clear()
+        self.__redoHistory.clear()
+
     def __recordUndo(self) -> None:
         self.__undoHistory.append(self.__captureSnapshot())
         del self.__undoHistory[:-20]
@@ -559,6 +570,11 @@ class MainWindowPresenter:
         self.__factions: List[Faction] = sorted(
             self.__repository.factions, key=lambda entry: entry.name
         )
+
+        if self.campaigns and not (
+            0 <= self.__selectedCampaignIndex < len(self.campaigns)
+        ):
+            self.__selectedCampaignIndex = 0
 
         selectedCampaign = self.getSelectedCampaign()
         if selectedCampaign:

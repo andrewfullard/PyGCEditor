@@ -346,7 +346,7 @@ class RepositoryCreator:
                 newCampaignTradeRoutes.add(newRoute)
 
             for s in campaignStartingForces:
-                startingForcesEntry = self.getStartingForces(s)
+                startingForcesEntry = self.getStartingForces(s, newCampaign.era)
                 newCampaignStartingForces.append(startingForcesEntry)
 
             newCampaign.planets = newCampaignPlanets
@@ -382,7 +382,7 @@ class RepositoryCreator:
                 continue
 
             alternateForces = [
-                self.getStartingForces(entry)
+                self.getStartingForces(entry, baseCampaign.era)
                 for entry in self.__xml.getMultiTag(campaignRoot, ".//Starting_Forces")
             ]
             baseOwners = self.__planetOwners(baseCampaign.startingForces.values)
@@ -462,18 +462,21 @@ class RepositoryCreator:
         else:
             return None
 
-    def getStartingForces(self, entry: str) -> StartingForce:
-        """Produces a starting forces object from an XML entry"""
+    def getStartingForces(self, entry: str, era: int = 0) -> StartingForce:
+        """Produces a starting forces object from an XML entry.
+
+        XML starting forces belong to the campaign's Era_Start, so they are
+        tagged with that era to match the display and writer era filters."""
         entry = entry.replace(",", " ")
         entry = entry.split()
         if len(entry) == 3:
             factionName = entry[0]
             planetName = entry[1]
             unitName = entry[2]
-            return [planetName, 0, factionName, unitName, 1]
+            return [planetName, era, factionName, unitName, 1]
         else:
             logger.warning("Malformed starting forces entry %s", entry)
-            return ["Empty", 0, "Neutral", "Empty", 1]
+            return ["Empty", era, "Neutral", "Empty", 1]
 
     def getStartingForcesLibrary(self, dataFolders, startingForcesLibraryURL: str):
         if isinstance(dataFolders, (str, os.PathLike)):

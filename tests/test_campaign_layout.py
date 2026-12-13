@@ -111,3 +111,15 @@ def _campaign_xml(
             <Starting_Forces>{owner}, Kessel, Mine</Starting_Forces>
         </Campaign>"""
     )
+
+
+def test_xml_starting_forces_use_campaign_era_start():
+    creator = RepositoryCreator()
+    creator.repository.addFaction(Faction("Empire"))
+    creator.repository.addPlanet(Planet("Kessel"))
+
+    creator.addCampaignsFromXML([("Campaign.xml", "GC_Empire", _campaign_xml("GC", "Empire"))])
+
+    campaign = next(iter(creator.repository.campaigns))
+    assert campaign.era == 1
+    assert campaign.startingForces.Era.tolist() == [1]

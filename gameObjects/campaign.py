@@ -25,7 +25,6 @@ class Campaign:
         self.__underworldStoryName: str = ""
         self.__storyName: str = ""
         self.__eraStart: str = "0"
-        self.__era = 1
         self.__isListed: str = "True"
         self.__useDefaultForces: bool = False
         self.__alternateSets: List[dict] = []
@@ -173,7 +172,11 @@ class Campaign:
 
     @property
     def era(self) -> int:
-        return self.__era
+        """The starting era as an int, derived from Era_Start."""
+        try:
+            return int(self.__eraStart)
+        except (TypeError, ValueError):
+            return 0
 
     @property
     def isListed(self) -> str:
