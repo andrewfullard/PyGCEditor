@@ -540,6 +540,17 @@ class MainWindowPresenter:
                 self.__xmlWriter.campaignWriter(campaign, factions, campaign.fileName)
                 campaign.saveAlternateSets()
 
+    def previewPlanetAt(self, ind: int) -> bool:
+        """Preview a planet's map location without adding it to the campaign."""
+        if ind < 0 or ind >= len(self.__planets):
+            return False
+
+        planet = self.__planets[ind]
+        if not planet.mapVisible:
+            return False
+
+        return self.__plot.previewPlanet(planet.name)
+
     def getNameOfPlanetAt(self, ind: int) -> str:
         return self.__planets[ind].name
 

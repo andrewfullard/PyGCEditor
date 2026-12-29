@@ -41,3 +41,16 @@ def test_switching_to_mod_with_fewer_campaigns_resets_selection() -> None:
     presenter.onDataFolderChanged("NewMod")
 
     assert presenter.getSelectedCampaign().setName == "Only"
+
+
+def test_preview_planet_does_not_add_planet_to_campaign():
+    repository = _repository(["A"])
+    presenter = _presenter(repository)
+    campaign = presenter.getSelectedCampaign()
+    selected_before = set(campaign.planets)
+
+    presenter._MainWindowPresenter__plot.previewPlanet.return_value = True
+    assert presenter.previewPlanetAt(0) is True
+
+    presenter._MainWindowPresenter__plot.previewPlanet.assert_called_once_with("Kessel")
+    assert campaign.planets == selected_before

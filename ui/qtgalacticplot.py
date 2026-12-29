@@ -75,6 +75,7 @@ class QtGalacticPlot(QWidget):
         self.__panStart = None
         self.__isPanning = False
         self.__highlightedPlanetIndex = None
+        self.__previewMarker = None
 
     def plotGalaxy(
         self,
@@ -88,6 +89,9 @@ class QtGalacticPlot(QWidget):
         """Plots all planets as alpha = 0.1, then overlays all selected planets and trade routes"""
         if not allPlanets:
             self.__axes.clear()
+            self.__previewMarker = None
+            self.__planetNames = []
+            self.__planetsScatter = None
             self.__applyMapColors()
             self.__galacticPlotCanvas.draw_idle()
             return
@@ -104,6 +108,7 @@ class QtGalacticPlot(QWidget):
         ylim = self.__axes.get_ylim()
         self.__axes.autoscale(False)
         self.__axes.clear()
+        self.__previewMarker = None
         self.__axes.set_xlim(xlim)
         self.__axes.set_ylim(ylim)
         self.__applyMapColors()
@@ -220,6 +225,35 @@ class QtGalacticPlot(QWidget):
             self.__galacticPlotNavBar.push_current()
             self.__hasInitialView = True
         self.__galacticPlotCanvas.draw_idle()
+
+    def previewPlanet(self, planet_name: str) -> bool:
+        """Highlight a planet on the map without changing campaign selection."""
+        if self.__planetsScatter is None:
+            return False
+
+        try:
+            planet_index = self.__planetNames.index(planet_name)
+        except ValueError:
+            return False
+
+        if self.__previewMarker is not None:
+            self.__previewMarker.remove()
+
+        x, y = self.__planetsScatter.get_offsets()[planet_index]
+        self.__previewMarker = self.__axes.scatter(
+            [x],
+            [y],
+            s=180,
+            facecolors="none",
+            edgecolors="gold",
+            linewidths=2.0,
+            zorder=8,
+        )
+        self.__annotate.xy = (x, y)
+        self.__annotate.set_text(f"Preview: {planet_name} (not selected)")
+        self.__annotate.set_visible(True)
+        self.__galacticPlotCanvas.draw_idle()
+        return True
 
     def getWidget(self) -> QWidget:
         """Returns the plot widget"""
@@ -419,7 +453,10 @@ class QtGalacticPlot(QWidget):
             self.__highlight_connected_trade_routes(planet_index)
 
         for trade_route in self.__allTradeRoutes:
-            if trade_route.start.name != planet_name and trade_route.end.name != planet_name:
+            if (
+                trade_route.start.name != planet_name
+                and trade_route.end.name != planet_name
+            ):
                 continue
 
             line = self.__plot_trade_route(
@@ -449,7 +486,9 @@ class QtGalacticPlot(QWidget):
         for line, (start_name, end_name) in zip(
             self.__tradeRouteLines, self.__tradeRouteConnections
         ):
-            is_connected = hovered_planet_name == start_name or hovered_planet_name == end_name
+            is_connected = (
+                hovered_planet_name == start_name or hovered_planet_name == end_name
+            )
             line.set_color("gold" if is_connected else self.__routeColor)
             line.set_alpha(0.9 if is_connected else 0.1)
             line.set_linewidth(2.0 if is_connected else 1.0)

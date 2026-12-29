@@ -174,3 +174,27 @@ def test_show_planet_names_toggles_selected_planet_labels(monkeypatch):
     plot.setShowPlanetNames(False)
     assert plot._QtGalacticPlot__planetLabels == []
     window.getWindow().close()
+
+
+def test_preview_planet_highlights_location_without_selecting_it(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication([])
+
+    window = QtMainWindow()
+    plot = window.makeGalacticPlot()
+    planet = Planet("Kessel")
+    planet.x = 12.0
+    planet.y = 34.0
+    plot.plotGalaxy([], [], [planet], [])
+
+    assert plot.previewPlanet("Kessel") is True
+
+    marker = plot._QtGalacticPlot__previewMarker
+    assert marker.get_offsets().tolist() == [[12.0, 34.0]]
+    assert plot._QtGalacticPlot__selectedPlanets == []
+    assert plot._QtGalacticPlot__annotate.get_visible() is True
+    assert plot._QtGalacticPlot__annotate.get_text() == "Preview: Kessel (not selected)"
+
+    window.getWindow().close()

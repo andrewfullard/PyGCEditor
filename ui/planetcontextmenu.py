@@ -10,17 +10,21 @@ class PlanetContextMenu:
 
     def __init__(self, presenter: MainWindowPresenter):
         self.__menu: QMenu = QMenu()
+        self.__previewAction = self.__menu.addAction("Preview on map")
         self.__changePositionAction = self.__menu.addAction("Change position")
         self.__presenter = presenter
 
         self.__dialog: PlanetPositionChanger
 
     def show(self, item, position) -> None:
+        if item is None:
+            return
 
         choice = self.__menu.exec(position)
 
-        """ Shows the "change coordinates" dialog """
-        if choice is self.__changePositionAction:
+        if choice is self.__previewAction:
+            self.__presenter.previewPlanetAt(item.row())
+        elif choice is self.__changePositionAction:
             name = self.__presenter.getNameOfPlanetAt(item.row())
             old_x, old_y = self.__presenter.getPositionOfPlanetAt(item.row())
             self.__dialog: PlanetPositionChanger = PlanetPositionChanger(

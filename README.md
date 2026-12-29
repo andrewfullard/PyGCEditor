@@ -111,8 +111,9 @@ Loading Log**.
 - Filter planets with the search field.
 - Select or deselect trade routes using the checklist.
 - Use **Select All Trade Routes** or **Deselect All Trade Routes**.
-- Right-click a planet in the checklist and choose **Change position** to edit
-	its galactic coordinates.
+- Right-click a planet in the checklist and choose **Preview on map** to
+	highlight its location without adding it to the campaign.
+- Choose **Change position** from the same menu to edit its galactic coordinates.
 
 ### Forces tab
 
